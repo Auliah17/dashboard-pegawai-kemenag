@@ -274,3 +274,40 @@
   font-weight: 500;
   color: #64748b;
 }
+/* Perbaikan tampilan HP untuk Mode Fokus & Tabel */
+@media (max-width: 760px) {
+  /* Sembunyikan tombol kembali kedua agar tidak dobel */
+  .public-dash .prof-btn-back {
+    display: none;
+  }
+
+  /* Rapikan header di HP */
+  .public-dash .d-hero-isi {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  /* Tabel bisa digeser (scroll) dengan nyaman */
+  .public-dash .prof-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .public-dash .prof-table {
+    min-width: 520px;
+  }
+
+  /* Perkecil padding agar tidak boros tempat */
+  .public-dash .prof-jabatan {
+    margin: 16px 0;
+  }
+  .public-dash .prof-header h3 {
+    font-size: 1.4rem;
+  }
+
+  /* Perkecil tombol Kembali di bilah mode fokus */
+  .public-dash .d-filter.mode-fokus .btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+}
