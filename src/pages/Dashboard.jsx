@@ -82,7 +82,7 @@ export default function Dashboard() {
       <div className={`d-filter ${isFocused ? 'mode-fokus' : ''}`} id="filter-bar" role="region" aria-label="Filter data">
         <div className="wrap">
           {isFocused ? (
-             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
                <button className="btn sek" onClick={resetJab} style={{ padding: '8px 16px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
                  &larr; Kembali ke Dashboard
                </button>
