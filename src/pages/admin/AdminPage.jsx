@@ -6,9 +6,11 @@ import Login from './Login.jsx';
 import KelolaData from './KelolaData.jsx';
 import Arsip from './Arsip.jsx';
 import Riwayat from './Riwayat.jsx';
+import Laporan from './Laporan.jsx';
 
 const TAB = [
   { id: 'data', nama: 'Data pegawai' },
+  { id: 'laporan', nama: 'Daftar PNS & PPPK' }, // label tab dirapikan
   { id: 'arsip', nama: 'Arsip tahunan' },
   { id: 'riwayat', nama: 'Riwayat perubahan' }
 ];
@@ -72,6 +74,7 @@ function Isi() {
 
       <main className="wrap admin-isi">
         {tab === 'data' && <KelolaData notif={notif} />}
+        {tab === 'laporan' && <Laporan />}
         {tab === 'arsip' && <Arsip notif={notif} />}
         {tab === 'riwayat' && <Riwayat />}
       </main>
