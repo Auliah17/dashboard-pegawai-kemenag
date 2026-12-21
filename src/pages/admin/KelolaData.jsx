@@ -30,6 +30,7 @@ export default function KelolaData({ notif }) {
   const [form, setForm] = useState(null);
   const [hapus, setHapus] = useState(null);
   const [cetak, setCetak] = useState(false);
+  const [sibukSemua, setSibukSemua] = useState(false);
 
   const grup = (sesi.opsi.grup || GRUP_TAMBAHAN).filter(x => x.kunci !== 'kanwil');
   const pilihan = [...sesi.opsi.unit, ...grup];
@@ -150,6 +151,37 @@ export default function KelolaData({ notif }) {
     notif(`Daftar ${daftar.length} pegawai diunduh. Buka dengan Excel.`);
   };
 
+  // === UNDUH SEMUA PEGAWAI (PNS + PPPK) DALAM SATU FILE ===
+  const unduhSemua = async () => {
+    setSibukSemua(true);
+    try {
+      const semuaUnit = [...sesi.opsi.unit, ...grup];
+      let gabungan = [];
+      for (const u of semuaUnit) {
+        const res = await api.list(sesi.token, u.kunci);
+        gabungan = gabungan.concat(res.map(r => ({ ...r, unitNama: u.nama })));
+      }
+      // Urutkan: PNS dulu, lalu PPPK, kemudian nama A-Z
+      gabungan.sort((a, b) => {
+        if (a.status !== b.status) {
+          return (a.status === 'PPPK' ? 1 : -1); // PNS/CPNS di atas
+        }
+        return a.nama.localeCompare(b.nama);
+      });
+      
+      const blob = new Blob(['\uFEFF' + buatCsv(gabungan, true)], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Semua_Pegawai_PNS_PPPK_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      notif(`Berhasil mengunduh ${gabungan.length} pegawai (PNS & PPPK).`);
+    } catch (err) {
+      notif(tangani(err), 'galat');
+    }
+    setSibukSemua(false);
+  };
+
   const simpan = async r => {
     await api.save(sesi.token, r);
     setForm(null);
@@ -207,7 +239,6 @@ export default function KelolaData({ notif }) {
       <section className="kartu">
         <div className="bar-alat">
           <div className="kiri" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            {/* DROPDOWN UNIT YANG LEBIH RAPI */}
             <select 
               className="in" 
               value={unit} 
@@ -255,8 +286,11 @@ export default function KelolaData({ notif }) {
           
           <div className="alat-kanan">
             <button className="btn sek" onClick={() => setCetak(true)}>Cetak</button>
-            <button className="btn sek" onClick={unduh}>Excel</button>
-            <button className="btn" onClick={() => setForm({ rec: null })}>+ Tambah</button>
+            <button className="btn sek" onClick={unduh}>Excel (Unit Ini)</button>
+            <button className="btn" onClick={unduhSemua} disabled={sibukSemua} title="Unduh seluruh pegawai PNS & PPPK semua unit dalam satu file">
+              {sibukSemua ? 'Mengunduh...' : 'Unduh Semua (PNS & PPPK)'}
+            </button>
+            <button className="btn sek" onClick={() => setForm({ rec: null })}>+ Tambah</button>
           </div>
         </div>
 
