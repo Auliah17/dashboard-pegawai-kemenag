@@ -353,3 +353,88 @@ dialog.modal::backdrop { background:rgba(10,30,20,.55); }
     grid-template-columns: 1fr;
   }
 }
+/* =========================================
+   HALAMAN LAPORAN (PNS & PPPK)
+   ========================================= */
+.laporan-alat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.laporan-alat span { color: #64748b; font-size: 0.9rem; }
+
+.laporan-cetak {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 32px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+
+.kop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.kop-instansi { font-weight: 700; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; }
+.kop-kantor { font-weight: 800; font-size: 1.3rem; color: #0f172a; }
+.kop-alamat { font-size: 0.85rem; color: #64748b; }
+
+.laporan-cetak hr {
+  border: none;
+  border-top: 2px solid #0f172a;
+  margin: 12px 0 20px;
+}
+
+.laporan-cetak h1 {
+  text-align: center;
+  font-size: 1.3rem;
+  margin: 0 0 6px;
+  color: #0f172a;
+}
+.laporan-sub {
+  text-align: center;
+  font-size: 0.9rem;
+  color: #64748b;
+  margin: 0 0 20px;
+}
+
+.laporan-tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.laporan-tabel th,
+.laporan-tabel td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.laporan-tabel th {
+  background: #f1f5f9;
+  font-weight: 700;
+  text-align: center;
+}
+.laporan-tabel td.c { text-align: center; }
+.laporan-tabel .nip { font-size: 0.78rem; color: #64748b; }
+
+/* Pengaturan Cetak: hanya bagian laporan yang tampil */
+@media print {
+  body { background: #fff !important; }
+  .top, .tabs, .banner-contoh, .laporan-alat, .toast { display: none !important; }
+  .admin-isi { padding: 0 !important; }
+  .laporan-cetak {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  @page { size: A4 landscape; margin: 12mm; }
+  .laporan-tabel { font-size: 8.5pt; }
+  .laporan-tabel thead { display: table-header-group; }
+  .laporan-tabel tr { break-inside: avoid; }
+}
