@@ -47,9 +47,22 @@ export default function KelolaData({ notif }) {
     setFilterPensiun('Semua'); 
   }, [unit]);
 
-  // === MUAT DATA PARALEL (LEBIH CEPAT) ===
-  const muat = useCallback(async () => {
-    setData(null); setGalat('');
+  // === MUAT DATA DENGAN CACHE sessionStorage (LEBIH CEPAT) ===
+  const muat = useCallback(async (paksa = false) => {
+    setGalat('');
+    const cacheKey = `kelola:${unit}`;
+    
+    if (!paksa) {
+      const dariCache = sessionStorage.getItem(cacheKey);
+      if (dariCache) {
+        try { setData(JSON.parse(dariCache)); } catch {}
+      } else {
+        setData(null);
+      }
+    } else {
+      setData(null);
+    }
+
     try {
       if (unit === 'Semua') {
         const semuaUnit = [...unitList, ...grup];
@@ -59,10 +72,14 @@ export default function KelolaData({ notif }) {
             return res.map(r => ({ ...r, unitNama: u.nama }));
           })
         );
-        setData(hasilSemua.flat());
+        const gabungan = hasilSemua.flat();
+        setData(gabungan);
+        sessionStorage.setItem(cacheKey, JSON.stringify(gabungan));
       } else {
         const res = await api.list(sesi.token, unit);
-        setData(res.map(r => ({ ...r, unitNama: unitObj.nama })));
+        const lengkap = res.map(r => ({ ...r, unitNama: unitObj.nama }));
+        setData(lengkap);
+        sessionStorage.setItem(cacheKey, JSON.stringify(lengkap));
       }
     } catch (e) {
       setGalat(tangani(e));
@@ -104,7 +121,6 @@ export default function KelolaData({ notif }) {
     return { is5Tahun, isTahunIni, tahun: tgl.getFullYear() };
   };
 
-  // === DAFTAR TAHUN PENSIUN (DIBATASI 5 TAHUN KE DEPAN) ===
   const tahunPensiunTersedia = useMemo(() => {
     const tahunIni = new Date().getFullYear();
     const batasAkhir = tahunIni + 5;
@@ -221,14 +237,16 @@ export default function KelolaData({ notif }) {
     await api.save(sesi.token, r);
     setForm(null);
     notif(r.id ? 'Perubahan tersimpan.' : 'Pegawai baru ditambahkan.');
-    muat();
+    sessionStorage.removeItem(`kelola:${unit}`);
+    muat(true);
   };
 
   const konfirmasiHapus = async () => {
     try {
       await api.hapus(sesi.token, hapus.unit, hapus.id, hapus.nama);
       notif('Data pegawai dihapus.');
-      muat();
+      sessionStorage.removeItem(`kelola:${unit}`);
+      muat(true);
     } catch (e) { notif(tangani(e), 'galat'); }
     setHapus(null);
   };
@@ -330,6 +348,7 @@ export default function KelolaData({ notif }) {
               {sibukSemua ? 'Mengunduh...' : 'Unduh Semua'}
             </button>
             <button className="btn sek" onClick={() => setForm({ rec: null })}>+ Tambah</button>
+            <button className="btn sek" onClick={() => muat(true)} title="Muat ulang dari server">Refresh</button>
           </div>
         </div>
 
@@ -345,7 +364,7 @@ export default function KelolaData({ notif }) {
           </div>
         )}
 
-        {galat && <p className="galat kotak-galat" role="alert">{galat} <button className="link" onClick={muat}>Coba lagi</button></p>}
+        {galat && <p className="galat kotak-galat" role="alert">{galat} <button className="link" onClick={() => muat(true)}>Coba lagi</button></p>}
 
         <div className="gulir">
           <table className="tabel">
