@@ -13,7 +13,7 @@ const BELUM_TEKS = 'Belum ditentukan';
 
 export default function KelolaData({ notif }) {
   const { sesi, tangani } = useAuth();
-  const [unit, setUnit] = useState('Semua'); // default: semua unit
+  const [unit, setUnit] = useState('Semua');
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState('');
   const [cari, setCari] = useState('');
@@ -33,10 +33,11 @@ export default function KelolaData({ notif }) {
   const [sibukSemua, setSibukSemua] = useState(false);
 
   const grup = (sesi.opsi.grup || GRUP_TAMBAHAN).filter(x => x.kunci !== 'kanwil');
-  const unitList = sesi.opsi.unit; // 4 unit inti
+  const unitList = sesi.opsi.unit;
 
-  const unitObj = unit === 'Semua' ? { nama: 'Semua Unit', bagian: [] }
-                                  : [...unitList, ...grup].find(x => x.kunci === unit) || { nama: '', bagian: [] };
+  const unitObj = unit === 'Semua'
+    ? { nama: 'Semua Unit', bagian: [] }
+    : [...unitList, ...grup].find(x => x.kunci === unit) || { nama: '', bagian: [] };
   const punyaBagian = unit !== 'Semua' && unitObj.bagian.length > 0;
 
   useEffect(() => { 
@@ -101,6 +102,18 @@ export default function KelolaData({ notif }) {
     return { is5Tahun, isTahunIni, tahun: tgl.getFullYear() };
   };
 
+  // === DAFTAR TAHUN PENSIUN YANG TERSEDIA DI DATA ===
+  const tahunPensiunTersedia = useMemo(() => {
+    const set = new Set();
+    semua.forEach(r => {
+      if (r.tmtPensiun) {
+        const tgl = new Date(r.tmtPensiun);
+        if (!isNaN(tgl.getTime())) set.add(tgl.getFullYear());
+      }
+    });
+    return Array.from(set).sort();
+  }, [semua]);
+
   const jumlahBelum = semua.filter(r => kekurangan(r, punyaBagian).length).length;
   const jumlahPensiun5 = semua.filter(r => cekPensiun(r).is5Tahun).length;
   const saringBelum = hanyaBelum && jumlahBelum > 0;
@@ -131,10 +144,14 @@ export default function KelolaData({ notif }) {
       
       const cocokKategori = (filterKategori === 'Semua' || kat === filterKategori);
       const cocokStatus = (filterStatus === 'Semua' || r.status === filterStatus);
-      const cocokPensiun = 
-        filterPensiun === 'Semua' || 
-        (filterPensiun === '5_tahun' && p.is5Tahun) || 
-        (filterPensiun === 'tahun_ini' && p.isTahunIni);
+      
+      // Filter pensiun: bisa "Semua", "tahun_ini", "5_tahun", atau tahun spesifik ("2027")
+      let cocokPensiun = true;
+      if (filterPensiun === 'tahun_ini') cocokPensiun = p.isTahunIni;
+      else if (filterPensiun === '5_tahun') cocokPensiun = p.is5Tahun;
+      else if (filterPensiun !== 'Semua') {
+        cocokPensiun = p.tahun === Number(filterPensiun);
+      }
 
       return cocokCari && cocokBelum && cocokBagian && cocokKategori && cocokStatus && cocokPensiun;
     });
@@ -288,10 +305,14 @@ export default function KelolaData({ notif }) {
               <option value="PPPK">PPPK</option>
             </select>
 
-            <select className={`in ${filterPensiun !== 'Semua' ? 'filter-aktif' : ''}`} value={filterPensiun} onChange={e => setFilterPensiun(e.target.value)} style={{ maxWidth: '150px' }}>
+            {/* DROPDOWN PENSIUN DINAMIS: menampilkan tahun-tahun yang ada */}
+            <select className={`in ${filterPensiun !== 'Semua' ? 'filter-aktif' : ''}`} value={filterPensiun} onChange={e => setFilterPensiun(e.target.value)} style={{ maxWidth: '180px' }}>
               <option value="Semua">Semua Pensiun</option>
               <option value="tahun_ini">Pensiun Tahun Ini</option>
               <option value="5_tahun">Pensiun 5 Tahun</option>
+              {tahunPensiunTersedia.map(th => (
+                <option key={th} value={String(th)}>Tahun {th}</option>
+              ))}
             </select>
 
             <input type="search" className="in cari" placeholder="Cari nama/NIP/Jabatan..." value={cari} onChange={e => setCari(e.target.value)} style={{ minWidth: '150px', flex: 1 }} />
