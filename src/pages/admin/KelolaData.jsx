@@ -104,13 +104,18 @@ export default function KelolaData({ notif }) {
     return { is5Tahun, isTahunIni, tahun: tgl.getFullYear() };
   };
 
-  // === DAFTAR TAHUN PENSIUN DARI DATA ===
+  // === DAFTAR TAHUN PENSIUN (DIBATASI 5 TAHUN KE DEPAN) ===
   const tahunPensiunTersedia = useMemo(() => {
+    const tahunIni = new Date().getFullYear();
+    const batasAkhir = tahunIni + 5;
     const set = new Set();
     semua.forEach(r => {
       if (r.tmtPensiun) {
         const tgl = new Date(r.tmtPensiun);
-        if (!isNaN(tgl.getTime())) set.add(tgl.getFullYear());
+        if (!isNaN(tgl.getTime())) {
+          const th = tgl.getFullYear();
+          if (th >= tahunIni && th <= batasAkhir) set.add(th);
+        }
       }
     });
     return Array.from(set).sort();
