@@ -47,17 +47,19 @@ export default function KelolaData({ notif }) {
     setFilterPensiun('Semua'); 
   }, [unit]);
 
+  // === MUAT DATA PARALEL (LEBIH CEPAT) ===
   const muat = useCallback(async () => {
     setData(null); setGalat('');
     try {
       if (unit === 'Semua') {
         const semuaUnit = [...unitList, ...grup];
-        let gabungan = [];
-        for (const u of semuaUnit) {
-          const res = await api.list(sesi.token, u.kunci);
-          gabungan = gabungan.concat(res.map(r => ({ ...r, unitNama: u.nama })));
-        }
-        setData(gabungan);
+        const hasilSemua = await Promise.all(
+          semuaUnit.map(async (u) => {
+            const res = await api.list(sesi.token, u.kunci);
+            return res.map(r => ({ ...r, unitNama: u.nama }));
+          })
+        );
+        setData(hasilSemua.flat());
       } else {
         const res = await api.list(sesi.token, unit);
         setData(res.map(r => ({ ...r, unitNama: unitObj.nama })));
@@ -102,7 +104,7 @@ export default function KelolaData({ notif }) {
     return { is5Tahun, isTahunIni, tahun: tgl.getFullYear() };
   };
 
-  // === DAFTAR TAHUN PENSIUN YANG TERSEDIA DI DATA ===
+  // === DAFTAR TAHUN PENSIUN DARI DATA ===
   const tahunPensiunTersedia = useMemo(() => {
     const set = new Set();
     semua.forEach(r => {
@@ -145,13 +147,10 @@ export default function KelolaData({ notif }) {
       const cocokKategori = (filterKategori === 'Semua' || kat === filterKategori);
       const cocokStatus = (filterStatus === 'Semua' || r.status === filterStatus);
       
-      // Filter pensiun: bisa "Semua", "tahun_ini", "5_tahun", atau tahun spesifik ("2027")
       let cocokPensiun = true;
       if (filterPensiun === 'tahun_ini') cocokPensiun = p.isTahunIni;
       else if (filterPensiun === '5_tahun') cocokPensiun = p.is5Tahun;
-      else if (filterPensiun !== 'Semua') {
-        cocokPensiun = p.tahun === Number(filterPensiun);
-      }
+      else if (filterPensiun !== 'Semua') cocokPensiun = p.tahun === Number(filterPensiun);
 
       return cocokCari && cocokBelum && cocokBagian && cocokKategori && cocokStatus && cocokPensiun;
     });
@@ -189,11 +188,13 @@ export default function KelolaData({ notif }) {
     setSibukSemua(true);
     try {
       const semuaUnit = [...unitList, ...grup];
-      let gabungan = [];
-      for (const u of semuaUnit) {
-        const res = await api.list(sesi.token, u.kunci);
-        gabungan = gabungan.concat(res.map(r => ({ ...r, unitNama: u.nama })));
-      }
+      const hasilSemua = await Promise.all(
+        semuaUnit.map(async (u) => {
+          const res = await api.list(sesi.token, u.kunci);
+          return res.map(r => ({ ...r, unitNama: u.nama }));
+        })
+      );
+      let gabungan = hasilSemua.flat();
       gabungan.sort((a, b) => {
         if (a.status !== b.status) return (a.status === 'PPPK' ? 1 : -1);
         return a.nama.localeCompare(b.nama);
@@ -305,7 +306,6 @@ export default function KelolaData({ notif }) {
               <option value="PPPK">PPPK</option>
             </select>
 
-            {/* DROPDOWN PENSIUN DINAMIS: menampilkan tahun-tahun yang ada */}
             <select className={`in ${filterPensiun !== 'Semua' ? 'filter-aktif' : ''}`} value={filterPensiun} onChange={e => setFilterPensiun(e.target.value)} style={{ maxWidth: '180px' }}>
               <option value="Semua">Semua Pensiun</option>
               <option value="tahun_ini">Pensiun Tahun Ini</option>
