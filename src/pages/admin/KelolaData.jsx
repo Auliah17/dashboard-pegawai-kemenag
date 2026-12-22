@@ -13,7 +13,7 @@ const BELUM_TEKS = 'Belum ditentukan';
 
 export default function KelolaData({ notif }) {
   const { sesi, tangani } = useAuth();
-  const [unit, setUnit] = useState(sesi.opsi.unit[0].kunci);
+  const [unit, setUnit] = useState('Semua'); // default: semua unit
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState('');
   const [cari, setCari] = useState('');
@@ -33,10 +33,11 @@ export default function KelolaData({ notif }) {
   const [sibukSemua, setSibukSemua] = useState(false);
 
   const grup = (sesi.opsi.grup || GRUP_TAMBAHAN).filter(x => x.kunci !== 'kanwil');
-  const pilihan = [...sesi.opsi.unit, ...grup];
-  const unitGrup = grup.some(x => x.kunci === unit);
-  const unitObj = pilihan.find(x => x.kunci === unit) || { nama: '', bagian: [] };
-  const punyaBagian = unitObj.bagian.length > 0;
+  const unitList = sesi.opsi.unit; // 4 unit inti
+
+  const unitObj = unit === 'Semua' ? { nama: 'Semua Unit', bagian: [] }
+                                  : [...unitList, ...grup].find(x => x.kunci === unit) || { nama: '', bagian: [] };
+  const punyaBagian = unit !== 'Semua' && unitObj.bagian.length > 0;
 
   useEffect(() => { 
     setBagianPilih('Semua'); 
@@ -45,10 +46,26 @@ export default function KelolaData({ notif }) {
     setFilterPensiun('Semua'); 
   }, [unit]);
 
-  const muat = useCallback(() => {
+  const muat = useCallback(async () => {
     setData(null); setGalat('');
-    api.list(sesi.token, unit).then(setData).catch(e => setGalat(tangani(e)));
-  }, [sesi.token, unit]);
+    try {
+      if (unit === 'Semua') {
+        const semuaUnit = [...unitList, ...grup];
+        let gabungan = [];
+        for (const u of semuaUnit) {
+          const res = await api.list(sesi.token, u.kunci);
+          gabungan = gabungan.concat(res.map(r => ({ ...r, unitNama: u.nama })));
+        }
+        setData(gabungan);
+      } else {
+        const res = await api.list(sesi.token, unit);
+        setData(res.map(r => ({ ...r, unitNama: unitObj.nama })));
+      }
+    } catch (e) {
+      setGalat(tangani(e));
+    }
+  }, [sesi.token, unit, unitObj.nama]);
+
   useEffect(() => { muat(); setHalaman(1); }, [muat]);
 
   useEffect(() => {
@@ -151,31 +168,26 @@ export default function KelolaData({ notif }) {
     notif(`Daftar ${daftar.length} pegawai diunduh. Buka dengan Excel.`);
   };
 
-  // === UNDUH SEMUA PEGAWAI (PNS + PPPK) DALAM SATU FILE ===
   const unduhSemua = async () => {
     setSibukSemua(true);
     try {
-      const semuaUnit = [...sesi.opsi.unit, ...grup];
+      const semuaUnit = [...unitList, ...grup];
       let gabungan = [];
       for (const u of semuaUnit) {
         const res = await api.list(sesi.token, u.kunci);
         gabungan = gabungan.concat(res.map(r => ({ ...r, unitNama: u.nama })));
       }
-      // Urutkan: PNS dulu, lalu PPPK, kemudian nama A-Z
       gabungan.sort((a, b) => {
-        if (a.status !== b.status) {
-          return (a.status === 'PPPK' ? 1 : -1); // PNS/CPNS di atas
-        }
+        if (a.status !== b.status) return (a.status === 'PPPK' ? 1 : -1);
         return a.nama.localeCompare(b.nama);
       });
-      
       const blob = new Blob(['\uFEFF' + buatCsv(gabungan, true)], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `Semua_Pegawai_PNS_PPPK_${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      notif(`Berhasil mengunduh ${gabungan.length} pegawai (PNS & PPPK).`);
+      notif(`Berhasil mengunduh ${gabungan.length} pegawai.`);
     } catch (err) {
       notif(tangani(err), 'galat');
     }
@@ -186,7 +198,7 @@ export default function KelolaData({ notif }) {
     await api.save(sesi.token, r);
     setForm(null);
     notif(r.id ? 'Perubahan tersimpan.' : 'Pegawai baru ditambahkan.');
-    if (r.unit !== unit) setUnit(r.unit); else muat();
+    muat();
   };
 
   const konfirmasiHapus = async () => {
@@ -245,7 +257,8 @@ export default function KelolaData({ notif }) {
               onChange={e => { setUnit(e.target.value); setCari(''); }}
               style={{ maxWidth: '220px' }}
             >
-              {sesi.opsi.unit.map(x => <option key={x.kunci} value={x.kunci}>{x.nama}</option>)}
+              <option value="Semua">Semua Unit</option>
+              {unitList.map(x => <option key={x.kunci} value={x.kunci}>{x.nama}</option>)}
               {grup.map(x => <option key={x.kunci} value={x.kunci}>{x.nama}</option>)}
             </select>
 
@@ -286,9 +299,9 @@ export default function KelolaData({ notif }) {
           
           <div className="alat-kanan">
             <button className="btn sek" onClick={() => setCetak(true)}>Cetak</button>
-            <button className="btn sek" onClick={unduh}>Excel (Unit Ini)</button>
+            <button className="btn sek" onClick={unduh}>Excel</button>
             <button className="btn" onClick={unduhSemua} disabled={sibukSemua} title="Unduh seluruh pegawai PNS & PPPK semua unit dalam satu file">
-              {sibukSemua ? 'Mengunduh...' : 'Unduh Semua (PNS & PPPK)'}
+              {sibukSemua ? 'Mengunduh...' : 'Unduh Semua'}
             </button>
             <button className="btn sek" onClick={() => setForm({ rec: null })}>+ Tambah</button>
           </div>
@@ -315,6 +328,7 @@ export default function KelolaData({ notif }) {
                 <Th label="Nama / NIP" kunci="nama" />
                 <Th label="Golongan" kunci="gol" />
                 <Th label="Jabatan" kunci="jabatan" />
+                <Th label="Unit" kunci="unitNama" />
                 <Th label="Bagian" kunci="bagian" />
                 <Th label="Status" kunci="status" />
                 <Th label="Pensiun" kunci="tmtPensiun" />
@@ -322,7 +336,7 @@ export default function KelolaData({ notif }) {
               </tr>
             </thead>
             <tbody>
-              {!data && !galat && <tr><td colSpan={7} className="kosong-isi">Memuat data...</td></tr>}
+              {!data && !galat && <tr><td colSpan={8} className="kosong-isi">Memuat data...</td></tr>}
               {data && terlihat.map(r => {
                 const kurang = kekurangan(r, punyaBagian);
                 const p = cekPensiun(r);
@@ -338,6 +352,7 @@ export default function KelolaData({ notif }) {
                       <div>{r.jabatan || '-'}</div>
                       <small style={{ color: '#64748b' }}>{kategoriDariJabatan(r.jabatan)}</small>
                     </td>
+                    <td>{r.unitNama || unitObj.nama}</td>
                     <td>{r.bagian || '-'}</td>
                     <td><span className={'lencana ' + String(r.status).toLowerCase()}>{r.status}</span></td>
                     <td>
@@ -358,7 +373,7 @@ export default function KelolaData({ notif }) {
               })}
               {data && terlihat.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="kosong-isi">
+                  <td colSpan={8} className="kosong-isi">
                     <div style={{ textAlign: 'center', padding: '30px 20px', color: '#64748b' }}>
                       <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🗂️</div>
                       <b style={{ display: 'block', color: '#334155', fontSize: '1.1rem', marginBottom: '8px' }}>Tidak ada data ditemukan.</b>
